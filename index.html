@@ -786,7 +786,7 @@ function renderResults() {
 }
 
 function renderComments() {
-  const comments = [...currentBattle().comments, ...(state.active === "sample" ? sample.comments : [])];
+  const comments = [...currentBattle().comments, ...(!shared && state.active === "sample" ? sample.comments : [])];
   const list = byId("comment-list");
   list.replaceChildren();
   for (const comment of comments) {
