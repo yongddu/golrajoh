@@ -240,43 +240,31 @@ dialog h2{margin-bottom:4px;font-size:29px;letter-spacing:-.07em}
 <main class="battle-main" id="battle-main">
   <section class="intro" aria-labelledby="question">
     <div>
-      <p class="kicker" id="battle-label">샘플 배틀 · 포스터</p>
-      <h1 id="question">둘 중에 뭐가 더 나아?</h1>
-      <p id="brief">인디 음악 페스티벌 포스터. 공연장 벽에 붙었을 때 더 눈에 들어오는 쪽은?</p>
+      <p class="kicker">시안 배틀</p>
+      <h1 id="question">배틀을 불러오는 중이에요.</h1>
+      <p id="brief"></p>
     </div>
     <div class="crowd crowd-fan" aria-hidden="true">
       <span class="mascot-art"></span>
       <span class="crowd-speech" id="fan-speech">엄엄엄엄</span>
     </div>
   </section>
-  <section class="arena" aria-label="두 시안 비교">
+  <section class="arena" aria-label="두 시안 비교" data-battle-content hidden>
     <button class="card" data-side="a" type="button" aria-pressed="false">
-      <span class="card-head"><span class="tag">A</span><span class="card-title">바이올렛 디스크</span></span>
+      <span class="card-head"><span class="tag">A</span><span class="card-title"></span></span>
       <span class="stage">
         <span class="poster">
-          <span class="poster-art violet" aria-hidden="true">
-            <span class="purple-grid"></span><span class="disc"></span>
-            <span class="art-kicker">AMPLITUDE® MUSIC FEST</span>
-            <span class="art-type">PLAY<br>IT LOUD</span>
-            <span class="art-footer"><span>SEOUL · LIVE</span><span>07.24—25</span></span>
-          </span>
-          <img class="poster-image" alt="업로드한 A 시안" hidden>
+          <img class="poster-image" alt="업로드한 A 시안">
         </span>
         <span class="verdict" aria-hidden="true"><span></span></span>
       </span>
       <span class="card-foot"><span class="pick-label">A에 한 표</span><span class="mini" aria-hidden="true">✦</span></span>
     </button>
     <button class="card" data-side="b" type="button" aria-pressed="false">
-      <span class="card-head"><span class="tag">B</span><span class="card-title">오렌지 스피커</span></span>
+      <span class="card-head"><span class="tag">B</span><span class="card-title"></span></span>
       <span class="stage">
         <span class="poster">
-          <span class="poster-art orange" aria-hidden="true">
-            <span class="equalizer"><span></span><span></span><span></span><span></span><span></span></span>
-            <span class="art-kicker">AMPLITUDE® MUSIC FEST</span>
-            <span class="art-type"><span>PLAY IT</span><span>LOUD!</span></span>
-            <span class="art-footer"><span>SEOUL · LIVE</span><span>07.24—25</span></span>
-          </span>
-          <img class="poster-image" alt="업로드한 B 시안" hidden>
+          <img class="poster-image" alt="업로드한 B 시안">
         </span>
         <span class="verdict" aria-hidden="true"><span></span></span>
       </span>
@@ -284,7 +272,7 @@ dialog h2{margin-bottom:4px;font-size:29px;letter-spacing:-.07em}
     </button>
     <span class="duel-decal" aria-hidden="true">VS.</span>
   </section>
-  <section class="results" aria-labelledby="result-heading">
+  <section class="results" aria-labelledby="result-heading" data-battle-content hidden>
     <div class="results-top">
       <h2 id="result-heading">투표 결과</h2>
       <button class="text-button sound-control" id="impact-sound" type="button" aria-pressed="false">충돌음 꺼짐</button>
@@ -297,7 +285,7 @@ dialog h2{margin-bottom:4px;font-size:29px;letter-spacing:-.07em}
       <div class="percent"><span id="rate-a"></span><span id="vote-total"></span><span id="rate-b"></span></div>
     </div>
   </section>
-  <section class="comments" aria-labelledby="comment-heading">
+  <section class="comments" aria-labelledby="comment-heading" data-battle-content hidden>
     <div class="comments-heading-row">
       <div>
         <h2 id="comment-heading">한마디 <span id="comment-count"></span></h2>
@@ -349,15 +337,18 @@ dialog h2{margin-bottom:4px;font-size:29px;letter-spacing:-.07em}
 "use strict";
 const byId = (id) => document.getElementById(id);
 const storageKey = "sian-hanpan/local-v1";
-const initial = { active: "sample", sample: { vote: null, comments: [] }, custom: null };
-let state = initial;
+let state = { active: null, order: [] };
 try {
   const saved = JSON.parse(localStorage.getItem(storageKey));
-  if (saved?.sample && (saved.active !== "custom" || saved.custom)) state = saved;
+  if (saved && typeof saved === "object") {
+    delete saved.sample;
+    saved.order = (saved.order ?? (saved.custom ? ["custom"] : [])).filter(id => id !== "sample" && saved[id]);
+    saved.active = saved.order.includes(saved.active) ? saved.active : (saved.order[0] ?? null);
+    state = saved;
+  }
 } catch {}
 const shared = true;
 const apiOrigin = "https://golrajoh.kweon105.chatgpt.site";
-state.order ??= state.custom ? ["custom"] : [];
 let sharedReady = false;
 let pagesVisitor;
 function getPagesVisitor() {
@@ -383,7 +374,7 @@ async function sync(action) {
     battle.a.src = new URL(battle.a.src,apiOrigin).href;
     battle.b.src = new URL(battle.b.src,apiOrigin).href;
   }
-  state = { ...data.battles, sample:data.sample, order:data.order, active:data.battles[active] ? active : "sample" };
+  state = { ...data.battles, order:data.order, active:data.order.includes(active) ? active : (data.order[0] ?? null) };
   sharedReady = true;
   return data.created;
 }
@@ -395,13 +386,6 @@ async function send(action) {
   } catch (error) { byId("storage-note").textContent = error.message; return false; }
 }
 let showResults = false;
-const sample = {
-  a: 68, b: 52,
-  comments: [
-    { author: "자간경찰", text: "A는 저 멀리서도 공연인 줄 알겠음. B는 가까이 가서야 소리 지르는 타입." },
-    { author: "픽셀주먹", text: "B 한 표. 페스티벌 이름보다 날짜부터 눈에 들어와서 약속 잡기 편함." }
-  ]
-};
 const cards = Array.from(document.querySelectorAll(".card"));
 const dialog = byId("upload-dialog");
 const commentInput = byId("comment-input");
@@ -724,25 +708,16 @@ function renderCards(animate = false) {
   const main = byId("battle-main");
   main.classList.remove("is-reacting");
   const battle = currentBattle();
-  const isCustom = state.active !== "sample";
   for (const card of cards) {
     const side = card.dataset.side;
     const letter = side.toUpperCase();
     const isChosen = battle.vote === side;
     const isRejected = Boolean(battle.vote) && !isChosen;
-    const posterArt = card.querySelector(".poster-art");
     const image = card.querySelector(".poster-image");
     const title = card.querySelector(".card-title");
-    const imageData = isCustom ? battle[side] : null;
-    posterArt.hidden = isCustom;
-    image.hidden = !isCustom;
-    if (imageData) {
-      if (image.getAttribute("src") !== imageData.src) image.src = imageData.src;
-      title.textContent = imageData.name;
-    } else {
-      image.removeAttribute("src");
-      title.textContent = side === "a" ? "바이올렛 디스크" : "오렌지 스피커";
-    }
+    const imageData = battle[side];
+    if (image.getAttribute("src") !== imageData.src) image.src = imageData.src;
+    title.textContent = imageData.name || letter + " 시안";
     card.setAttribute("aria-pressed", String(isChosen));
     card.setAttribute("aria-label", letter + " 시안 " + title.textContent + (isChosen ? " 충돌 효과 다시 보기" : "에 투표"));
     card.classList.toggle("chosen", isChosen);
@@ -770,7 +745,7 @@ function renderCards(animate = false) {
 
 function renderResults() {
   const { vote } = currentBattle();
-  const base = shared ? currentBattle().base : (state.active === "sample" ? sample : { a: 0, b: 0 });
+  const base = shared ? currentBattle().base : { a: 0, b: 0 };
   const a = base.a + Number(vote === "a");
   const b = base.b + Number(vote === "b");
   const total = a + b;
@@ -829,7 +804,7 @@ function speakScolding() {
 }
 
 function renderComments(attentionText = null) {
-  const comments = [...currentBattle().comments, ...(!shared && state.active === "sample" ? sample.comments : [])];
+  const comments = currentBattle().comments;
   const list = byId("comment-list");
   list.replaceChildren();
   for (const comment of comments) {
@@ -899,12 +874,12 @@ function renderComments(attentionText = null) {
 }
 
 function renderBattle() {
-  const isCustom = state.active !== "sample";
   const battle = currentBattle();
-  byId("battle-label").textContent = isCustom ? "시안 배틀" : "샘플 배틀 · 포스터";
-  byId("question").textContent = isCustom ? battle.question : "둘 중에 뭐가 더 나아?";
-  byId("brief").textContent = isCustom ? (battle.brief || "더 나은 쪽에 한 표를 던져요.") : "인디 음악 페스티벌 포스터. 공연장 벽에 붙었을 때 더 눈에 들어오는 쪽은?";
   renderBattleList();
+  for (const section of document.querySelectorAll("[data-battle-content]")) section.hidden = !battle;
+  byId("question").textContent = battle?.question ?? "아직 열린 배틀이 없어요.";
+  byId("brief").textContent = battle ? (battle.brief || "더 나은 쪽에 한 표를 던져요.") : "새 배틀을 열어 두 시안을 올려 보세요.";
+  if (!battle) return;
   renderCards();
   renderResults();
   renderComments();
@@ -912,7 +887,7 @@ function renderBattle() {
 
 function renderBattleList() {
   const list = byId("battle-list");
-  const ids = [...state.order, "sample"];
+  const ids = state.order;
   const entries = Array.from(list.children);
   if (entries.length === ids.length && entries.every((entry, index) => entry.getAttribute("data-battle-id") === ids[index])) {
     entries.forEach((entry, index) => entry.setAttribute("aria-current", String(ids[index] === state.active)));
@@ -925,14 +900,12 @@ function renderBattleList() {
     entry.className = "battle-entry";
     entry.setAttribute("data-battle-id", id);
     entry.setAttribute("aria-current", String(id === state.active));
-    if (id !== "sample") {
-      const thumb = document.createElement("img");
-      thumb.src = state[id].a.src;
-      thumb.alt = "";
-      entry.append(thumb);
-    }
+    const thumb = document.createElement("img");
+    thumb.src = state[id].a.src;
+    thumb.alt = "";
+    entry.append(thumb);
     const label = document.createElement("span");
-    label.textContent = id === "sample" ? "샘플 · 인디 음악 페스티벌 포스터" : state[id].question;
+    label.textContent = state[id].question;
     entry.title = label.textContent;
     entry.append(label);
     entry.addEventListener("click", () => {
@@ -1087,7 +1060,7 @@ uploadForm.addEventListener("submit", async (event) => {
 
 if (shared) {
   byId("storage-note").textContent = "올린 시안과 댓글은 이 사이트의 링크를 가진 사람이 볼 수 있어요.";
-  sync().then(renderBattle).catch(() => { byId("storage-note").textContent = "배틀을 불러오지 못했어요. 새로고침해 주세요."; });
+  sync().then(renderBattle).catch(() => { byId("question").textContent = "배틀을 불러오지 못했어요."; byId("storage-note").textContent = "배틀을 불러오지 못했어요. 새로고침해 주세요."; });
 } else renderBattle();
 </script>
 </body>
